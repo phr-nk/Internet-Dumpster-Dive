@@ -1,0 +1,24 @@
+{
+  "name": "internet-dumpster-dive",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/start.js",
+    "test": "node --test server/feeds.test.js server/locations.test.js server/random-location.test.js",
+    "cache:listings": "node server/cache-listings.js"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@mui/material": "6.4.8",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "vite": "5.4.14"
+  }
+}
