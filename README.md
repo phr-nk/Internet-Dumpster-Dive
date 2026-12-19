@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-# Internet-Dumpster-Dive
-Discover free treasures near you. Save your favorite finds, claim loot, and level up your dive.
-=======
 # Internet Dumpster Dive
 
 A responsive React and Material UI treasure-hunting game. Browse free finds, save favorites, claim finds for XP, and change your hunt location and radius.
@@ -65,4 +61,30 @@ npm run preview
 The preview server supports the feed adapters. To serve the built app with the included Node server, run `npm start` after building. It listens on port 3000 by default and accepts a `PORT` environment variable. Static-only hosting displays demo data and search links because it cannot run the server-side adapters.
 
 Run `npm test` to check parsing, feed filtering and failure handling.
->>>>>>> master
+
+## GitHub Pages
+
+The included `.github/workflows/pages.yml` builds and deploys the site on pushes to `main` or `master`. It also supports manual runs.
+
+1. Push the project to a GitHub repository.
+2. In **Settings → Pages → Build and deployment**, select **GitHub Actions**.
+3. Run **Deploy to GitHub Pages** from the Actions tab, or push to the default deployment branch.
+4. Open the deployment URL shown by the workflow.
+
+The workflow sets the Vite base path from the Pages configuration, including for user sites and custom domains.
+
+### Listing data on Pages
+
+GitHub Pages serves static files. Without a separate server, the site displays dated snapshots from `public/listing-cache/`. The included snapshots cover Chicago and Portland at a 10-mile radius. Other locations show a link to search the original marketplace. Pictures and descriptions are available when included in the snapshot.
+
+With the required source permission and network access, refresh or add a snapshot locally:
+
+~~~sh
+npm run cache:listings -- 60601 10
+~~~
+
+Commit the updated JSON files and `index.json` before deploying. Review source permissions before publishing snapshots.
+
+For live searches, deploy the included Node server to a separate HTTPS host and set the repository Actions variable `API_BASE_URL` to its public base URL. The server must allow requests from your Pages origin. Keep provider credentials on the server. The Pages workflow uses the variable only when set.
+
+To preview the static build locally, set `VITE_STATIC_HOST=true` and `VITE_BASE_PATH` to your intended path before running `npm run build`, then run `npm run preview`.

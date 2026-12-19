@@ -5,6 +5,7 @@ import { Icon } from './icons';
 import ListingArt from './ListingArt';
 import ListingDescription from './ListingDescription';
 import { randomHuntLocation } from './usLocations';
+import { apiUrl, assetUrl, requestLocations, staticHost } from './runtime';
 import './styles.css';
 
 const theme = createTheme({
@@ -93,9 +94,8 @@ function App() {
     const controller = new AbortController();
     setLocationLoading(true);
     const timer = window.setTimeout(() => {
-      fetch('/api/locations?' + new URLSearchParams({ query: locationInput.trim() }), { signal: controller.signal })
-        .then(response => response.ok ? response.json() : null)
-        .then(data => { if (!controller.signal.aborted) setLocationOptions(data?.items || []); })
+      requestLocations(locationInput.trim(), '', controller.signal)
+        .then(items => { if (!controller.signal.aborted) setLocationOptions(items); })
         .catch(() => { if (!controller.signal.aborted) setLocationOptions([]); })
         .finally(() => { if (!controller.signal.aborted) setLocationLoading(false); });
     }, 300);
@@ -111,16 +111,30 @@ function App() {
     async function loadFinds() {
       let data;
       try {
-        const response = await fetch('/api/finds?' + params, { signal: controller.signal });
+        if (staticHost) {
+          const indexResponse = await fetch(assetUrl('listing-cache/index.json'), { signal: controller.signal });
+          const index = indexResponse.ok ? await indexResponse.json() : [];
+          const entry = index.filter(item => item.postalCode === location.postalCode && item.radius <= radius)
+            .sort((a, b) => b.radius - a.radius)[0];
+          if (!entry) { data = { items: [], configured: true }; }
+          else {
+            const response = await fetch(assetUrl('listing-cache/' + entry.postalCode + '-' + entry.radius + '.json'), { signal: controller.signal });
+            if (!response.ok) throw new Error('Snapshot unavailable');
+            const snapshot = await response.json();
+            data = { items: snapshot.items, cachedAt: snapshot.fetchedAt };
+          }
+        } else {
+        const response = await fetch(apiUrl('/api/finds?' + params), { signal: controller.signal });
         if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Listing server unavailable');
         data = await response.json();
+        }
       } catch (error) {
         if (error.name === 'AbortError') throw error;
         // Static hosting can still show a dated cache for a matching ZIP.
         for (const savedRadius of [50, 25, 10, 5, 3]) {
           if (!/^\d{5}$/.test(location.postalCode || '') || savedRadius > radius) continue;
           try {
-            const response = await fetch('/listing-cache/' + location.postalCode + '-' + savedRadius + '.json', { signal: controller.signal });
+            const response = await fetch(assetUrl('listing-cache/' + location.postalCode + '-' + savedRadius + '.json'), { signal: controller.signal });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) continue;
             const snapshot = await response.json();
             if (Array.isArray(snapshot.items)) { data = { items: snapshot.items, cachedAt: snapshot.fetchedAt }; break; }
@@ -205,8 +219,7 @@ function App() {
       let options = locationOptions;
       if (!options.length || locationLoading) {
         try {
-          const response = await fetch('/api/locations?' + new URLSearchParams({ query: label }));
-          options = response.ok ? (await response.json()).items || [] : [];
+          options = await requestLocations(label);
         } catch { options = []; }
       }
       const normalized = label.toLowerCase();
@@ -218,8 +231,7 @@ function App() {
     }
     if (!match.postalCode && match.city && match.state) {
       try {
-        const response = await fetch('/api/locations?' + new URLSearchParams({ query: match.city, state: match.state }));
-        const resolved = response.ok ? (await response.json()).items?.[0] : null;
+        const resolved = (await requestLocations(match.city, match.state))[0];
         if (resolved) match = resolved;
       } catch { /* Show the ZIP prompt below if lookup failed. */ }
     }
@@ -272,7 +284,7 @@ function App() {
           <p>Discover free treasures near you. Save your favorite finds, claim loot, and level up your dive.</p>
           <Button className="hero-button" variant="contained" onClick={() => changeView('explore')} endIcon={<Icon name="arrow" size={19}/>}>Explore nearby</Button>
         </div>
-        <div className="hero-art"><img src="/hero-dumpster.svg" alt="Illustrated dumpster full of a chair, lamp, and box"/></div>
+        <div className="hero-art"><img src={assetUrl('hero-dumpster.svg')} alt="Illustrated dumpster full of a chair, lamp, and box"/></div>
         <span className="hero-index">DIVE / 001</span>
       </section>
 
@@ -293,6 +305,7 @@ function App() {
           </div>
           {view === 'explore' && !demoMode && feedStatus === 'cached' && <div className="feed-message" role="status">Live listings could not be reached. Showing results saved {new Date(cachedAt).toLocaleString()}. Availability may have changed.</div>}
           {view === 'explore' && !demoMode && feedStatus === 'unavailable' && <div className="feed-message" role="status">The listing server or source could not be reached. Check your connection or <a href={marketplaceUrl('Craigslist', location)} target="_blank" rel="noreferrer">open Craigslist directly</a>.</div>}
+          {view === 'explore' && !demoMode && staticHost && feedStatus === 'empty' && <div className="feed-message" role="status">No saved snapshot for this area. <a href={marketplaceUrl('Craigslist', location)} target="_blank" rel="noreferrer">Search Craigslist directly</a>.</div>}
           <div className="filters" aria-label="Filter by marketplace">
             {sources.map(s => <button key={s} className={source === s ? 'selected' : ''} onClick={() => { setSource(s); setLimit(12); }}>{s === 'All sources' && <Icon name="sliders" size={15}/>} {s}</button>)}
             {view === 'explore' && <button onClick={() => { setShowDemo(false); setRefreshKey(k => k + 1); }} disabled={feedStatus === 'loading'}>{feedStatus === 'loading' ? 'Loading…' : 'Refresh'}</button>}

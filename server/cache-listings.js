@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readdir } from 'node:fs/promises';
 import { craigslistFeed } from './craigslist.js';
 import { snapshotDirectory } from './snapshots.js';
 import { getListingDetails } from './listing-images.js';
@@ -22,6 +22,10 @@ try {
   await writeFile(join(snapshotDirectory, postalCode + '-' + radius + '.json'), JSON.stringify({
     postalCode, radius, fetchedAt: new Date().toISOString(), items,
   }, null, 2));
+  const files = await readdir(snapshotDirectory);
+  const index = files.map(name => name.match(/^(\d{5})-(3|5|10|25|50)\.json$/))
+    .filter(Boolean).map(match => ({ postalCode: match[1], radius: Number(match[2]) }));
+  await writeFile(join(snapshotDirectory, 'index.json'), JSON.stringify(index, null, 2));
   console.log('Cached ' + items.length + ' real listings for ' + postalCode);
 } catch (error) {
   console.error('Could not refresh listings: ' + error.message);
